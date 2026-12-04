@@ -1,6 +1,18 @@
-import { useEffect, useMemo, useState } from "react";
-import { Route, Routes, useLocation, Link as RouterLink } from "react-router-dom";
-import { Button, Container } from "@mui/material";
+import { lazy, Suspense, useEffect, useMemo, useState } from "react";
+import { useSelector } from "react-redux";
+import { Navigate, Route, Routes, useLocation, Link as RouterLink } from "react-router-dom";
+import { Button, Container, Skeleton } from "@mui/material";
+import { selectUser } from "./features/authSlice.js";
+import { SavedPage, CollectionPage } from "./pages/Saved.jsx";
+
+// The map pulls in Leaflet, so it loads only when someone opens it.
+const MapPage = lazy(() => import("./pages/MapPage.jsx"));
+
+function RequireLogin({ children }) {
+    const user = useSelector(selectUser);
+    const location = useLocation();
+    return user ? children : <Navigate to="/login" replace state={{ from: location.pathname + location.search }} />;
+}
 import Layout from "./components/Layout.jsx";
 import PostEditor from "./components/PostEditor.jsx";
 import { EditorContext, EmptyState } from "./components/common.jsx";
@@ -32,6 +44,16 @@ export default function App() {
                     <Route index element={<Feed />} />
                     <Route path="posts/:id" element={<PostPage />} />
                     <Route path="u/:id" element={<Profile />} />
+                    <Route
+                        path="map"
+                        element={
+                            <Suspense fallback={<Container maxWidth="lg"><Skeleton variant="rounded" height="70vh" sx={{ borderRadius: 4 }} /></Container>}>
+                                <MapPage />
+                            </Suspense>
+                        }
+                    />
+                    <Route path="saved" element={<RequireLogin><SavedPage /></RequireLogin>} />
+                    <Route path="saved/:cid" element={<RequireLogin><CollectionPage /></RequireLogin>} />
                     <Route path="login" element={<AuthPage mode="login" />} />
                     <Route path="register" element={<AuthPage mode="register" />} />
                     <Route

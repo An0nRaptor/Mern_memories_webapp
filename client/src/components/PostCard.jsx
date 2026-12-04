@@ -9,12 +9,31 @@ import ChatBubbleOutlineIcon from "@mui/icons-material/ChatBubbleOutline";
 import MoreHorizIcon from "@mui/icons-material/MoreHoriz";
 import EditOutlinedIcon from "@mui/icons-material/EditOutlined";
 import DeleteOutlineIcon from "@mui/icons-material/DeleteOutline";
+import PlaceOutlinedIcon from "@mui/icons-material/PlaceOutlined";
 import { useSelector } from "react-redux";
 import { useDeletePostMutation, useToggleLikeMutation } from "../features/api.js";
 import { selectUser } from "../features/authSlice.js";
 import { timeAgo } from "../utils.js";
 import { UserAvatar, useEditor, useRequireUser } from "./common.jsx";
 import ConfirmDialog from "./ConfirmDialog.jsx";
+import SaveButton from "./SaveButton.jsx";
+
+// "📍 Munnar, Kerala", linking to the memory on the map.
+export function PlaceLink({ post, sx }) {
+    if (!post.place) return null;
+    return (
+        <Typography
+            variant="caption"
+            component={RouterLink}
+            to={`/map?focus=${post._id}`}
+            onClick={e => e.stopPropagation()}
+            sx={{ display: "inline-flex", alignItems: "center", gap: 0.5, color: "text.secondary", textDecoration: "none", "&:hover": { color: "primary.main" }, ...sx }}
+        >
+            <PlaceOutlinedIcon sx={{ fontSize: 15 }} />
+            {post.place.name}
+        </Typography>
+    );
+}
 
 export function LikeButton({ post, size = "medium", showCount = true }) {
     const [toggleLike] = useToggleLikeMutation();
@@ -92,6 +111,7 @@ export default function PostCard({ post }) {
                         <Typography variant="caption" color="text.secondary">{timeAgo(post.createdAt)}</Typography>
                     </Box>
                 </RouterLink>
+                <PlaceLink post={post} sx={{ maxWidth: "45%", overflow: "hidden", whiteSpace: "nowrap", textOverflow: "ellipsis", display: "block" }} />
                 {mine && <OwnerMenu post={post} />}
             </Stack>
 
@@ -119,6 +139,8 @@ export default function PostCard({ post }) {
                     </IconButton>
                     <Typography variant="body2" fontWeight={600}>{post.commentCount}</Typography>
                 </Stack>
+                <Box sx={{ flex: 1 }} />
+                <SaveButton post={post} />
             </Stack>
         </Card>
     );

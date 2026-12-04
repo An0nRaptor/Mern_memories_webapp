@@ -5,7 +5,21 @@ const userSchema = new mongoose.Schema(
         name: { type: String, required: true, trim: true, maxlength: 60 },
         email: { type: String, required: true, unique: true, lowercase: true, trim: true },
         password: { type: String, required: true },
-        bio: { type: String, default: "", maxlength: 160 }
+        bio: { type: String, default: "", maxlength: 160 },
+        following: { type: [mongoose.Schema.Types.ObjectId], ref: "User", default: [], index: true },
+        // Named lists of saved posts, e.g. "Kerala trip ideas".
+        collections: {
+            type: [
+                new mongoose.Schema(
+                    {
+                        name: { type: String, required: true, trim: true, maxlength: 40 },
+                        posts: { type: [mongoose.Schema.Types.ObjectId], ref: "Post", default: [] }
+                    },
+                    { timestamps: true }
+                )
+            ],
+            default: []
+        }
     },
     { timestamps: true }
 );

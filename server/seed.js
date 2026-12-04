@@ -21,29 +21,29 @@ const AUTHORS = [
 
 const DAY = 86400000;
 const POSTS = [
-    { by: "kabir", daysAgo: 1, photo: "File:Ladakh - Pangong Tso 1.jpg", title: "Pangong at 14,000 feet", tags: ["ladakh", "roadtrip", "mountains", "lakes"],
+    { by: "kabir", daysAgo: 1, photo: "File:Ladakh - Pangong Tso 1.jpg", title: "Pangong at 14,000 feet", place: { name: "Pangong Tso, Ladakh", lat: 33.7595, lng: 78.6674 }, tags: ["ladakh", "roadtrip", "mountains", "lakes"],
       message: "Five days on the bike from Manali and every bump was worth it. The lake changes colour every hour: turquoise at noon, deep blue by evening.\n\nPro tip: carry way more layers than you think. The wind off the water is no joke." },
-    { by: "meera", daysAgo: 2, photo: "File:Beauty of Munnar.jpg", title: "Mist and tea in Munnar", tags: ["kerala", "munnar", "mountains", "tea"],
+    { by: "meera", daysAgo: 2, photo: "File:Beauty of Munnar.jpg", title: "Mist and tea in Munnar", place: { name: "Munnar, Kerala", lat: 10.0889, lng: 77.0595 }, tags: ["kerala", "munnar", "mountains", "tea"],
       message: "Woke up at 5:30 to catch the mist rolling over the tea estates. Walked for hours without seeing another person. Home-cooked appam and stew at the homestay afterwards. Perfect day." },
-    { by: "rohan", daysAgo: 3, photo: "File:Gateway of India 15Nov23.jpg", title: "Morning walk to the Gateway", tags: ["mumbai", "architecture", "city"],
+    { by: "rohan", daysAgo: 3, photo: "File:Gateway of India 15Nov23.jpg", title: "Morning walk to the Gateway", place: { name: "Gateway of India, Mumbai", lat: 18.922, lng: 72.8347 }, tags: ["mumbai", "architecture", "city"],
       message: "Lived in this city for ten years and still stop every time I see it. Early morning is the only time it’s quiet enough to actually look at the stonework." },
-    { by: "aanya", daysAgo: 4, photo: "File:Taj Mahal 2018.jpg", title: "Finally, the Taj", tags: ["agra", "heritage", "architecture"],
+    { by: "aanya", daysAgo: 4, photo: "File:Taj Mahal 2018.jpg", title: "Finally, the Taj", place: { name: "Taj Mahal, Agra", lat: 27.1751, lng: 78.0421 }, tags: ["agra", "heritage", "architecture"],
       message: "Everyone says the photos don’t do it justice, and everyone is right. We got in right at opening and had twenty minutes before the crowds. Worth the 4 AM alarm." },
-    { by: "meera", daysAgo: 6, photo: "File:A Houseboat In Kerala Backwaters.jpg", title: "A slow day on the backwaters", tags: ["kerala", "backwaters", "houseboat"],
+    { by: "meera", daysAgo: 6, photo: "File:A Houseboat In Kerala Backwaters.jpg", title: "A slow day on the backwaters", place: { name: "Alleppey backwaters, Kerala", lat: 9.4981, lng: 76.3388 }, tags: ["kerala", "backwaters", "houseboat"],
       message: "Took my Bengaluru friends home for the long weekend and put them on a houseboat. No phones, karimeen fry for lunch, and nobody wanted to get off." },
-    { by: "kabir", daysAgo: 8, photo: "File:071017 Virupaksha temple complex aerial view, Hampi Karnataka.jpg", title: "Lost among the ruins of Hampi", tags: ["hampi", "karnataka", "heritage", "roadtrip"],
+    { by: "kabir", daysAgo: 8, photo: "File:071017 Virupaksha temple complex aerial view, Hampi Karnataka.jpg", title: "Lost among the ruins of Hampi", place: { name: "Hampi, Karnataka", lat: 15.335, lng: 76.46 }, tags: ["hampi", "karnataka", "heritage", "roadtrip"],
       message: "Rented a cycle and spent two days riding between temples and boulders. The scale of this place is unreal: an entire empire’s capital, just sitting there in the sun." },
-    { by: "aanya", daysAgo: 10, photo: "File:Palolem Beach India.jpg", title: "Palolem, off season", tags: ["goa", "beach", "sunset"],
+    { by: "aanya", daysAgo: 10, photo: "File:Palolem Beach India.jpg", title: "Palolem, off season", place: { name: "Palolem Beach, Goa", lat: 15.01, lng: 74.0232 }, tags: ["goa", "beach", "sunset"],
       message: "Went in the shoulder season and had half the beach to ourselves. Kayaked to Butterfly Beach, ate way too much prawn curry rice." },
-    { by: "rohan", daysAgo: 12, photo: "File:Elephant Trainer in the Udaipur City Palace (54429813427).jpg", title: "Courtyards of the City Palace", tags: ["udaipur", "rajasthan", "architecture", "heritage"],
+    { by: "rohan", daysAgo: 12, photo: "File:Elephant Trainer in the Udaipur City Palace (54429813427).jpg", title: "Courtyards of the City Palace", place: { name: "City Palace, Udaipur", lat: 24.5764, lng: 73.6835 }, tags: ["udaipur", "rajasthan", "architecture", "heritage"],
       message: "Every courtyard opens into another one. Spent a whole afternoon sketching arches. Udaipur might be the most photogenic city in India." },
-    { by: "meera", daysAgo: 15, photo: "File:Lakes of Munnar.jpg", title: "The lakes nobody tells you about", tags: ["munnar", "kerala", "lakes"],
+    { by: "meera", daysAgo: 15, photo: "File:Lakes of Munnar.jpg", title: "The lakes nobody tells you about", place: { name: "Kundala Lake, Munnar", lat: 10.141, lng: 77.202 }, tags: ["munnar", "kerala", "lakes"],
       message: "Skipped the touristy viewpoints and asked our driver where he goes on his day off. Best decision of the trip." },
-    { by: "kabir", daysAgo: 18, photo: "File:Ladakh - A Glimpse of Pangong Tso.jpg", title: "First glimpse", tags: ["ladakh", "lakes", "mountains"],
+    { by: "kabir", daysAgo: 18, photo: "File:Ladakh - A Glimpse of Pangong Tso.jpg", title: "First glimpse", place: { name: "Pangong Tso, Ladakh", lat: 33.718, lng: 78.5935 }, tags: ["ladakh", "lakes", "mountains"],
       message: "That moment the lake first appears over the ridge. Pulled over, turned the engine off, and just sat there for ten minutes." },
-    { by: "rohan", daysAgo: 21, photo: "File:Gateway of India Silhouette.jpg", title: "Gateway after sunset", tags: ["mumbai", "city", "sunset"],
+    { by: "rohan", daysAgo: 21, photo: "File:Gateway of India Silhouette.jpg", title: "Gateway after sunset", place: { name: "Gateway of India, Mumbai", lat: 18.9218, lng: 72.835 }, tags: ["mumbai", "city", "sunset"],
       message: "Same monument, completely different mood once the sun goes down." },
-    { by: "aanya", daysAgo: 25, photo: "File:Kerala Houseboat Breakfast.JPG", title: "Breakfast on the water", tags: ["kerala", "food", "houseboat"],
+    { by: "aanya", daysAgo: 25, photo: "File:Kerala Houseboat Breakfast.JPG", title: "Breakfast on the water", place: { name: "Kumarakom, Kerala", lat: 9.6175, lng: 76.4301 }, tags: ["kerala", "food", "houseboat"],
       message: "Puttu, kadala curry and the strongest coffee of my life, served on the deck while the boat drifted. I’m still thinking about it." }
 ];
 
@@ -117,7 +117,7 @@ for (const [i, p] of POSTS.entries()) {
         text: COMMENTS[(i * 3 + k) % COMMENTS.length],
         createdAt: new Date(createdAt.getTime() + (k + 1) * 3 * 3600000)
     }));
-    const post = await Post.create({ author: author._id, title: p.title, message: p.message, tags: p.tags, photo: await storePhoto(urls[i]), likes: likers.map(u => u._id), comments });
+    const post = await Post.create({ author: author._id, title: p.title, message: p.message, tags: p.tags, place: p.place, photo: await storePhoto(urls[i]), likes: likers.map(u => u._id), comments });
     // Backdate (timestamps would otherwise stamp "now").
     // createdAt is immutable in Mongoose, so write through the driver.
     await Post.collection.updateOne({ _id: post._id }, { $set: { createdAt, updatedAt: createdAt } });

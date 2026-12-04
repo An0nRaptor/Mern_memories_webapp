@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { useSelector } from "react-redux";
 import { Link as RouterLink, useNavigate, useParams } from "react-router-dom";
 import {
@@ -13,7 +13,10 @@ import { useAddCommentMutation, useDeleteCommentMutation, useGetPostQuery, useGe
 import { selectUser } from "../features/authSlice.js";
 import { fullDate, timeAgo } from "../utils.js";
 import { EmptyState, UserAvatar, useRequireUser } from "../components/common.jsx";
-import { LikeButton, OwnerMenu } from "../components/PostCard.jsx";
+import { LikeButton, OwnerMenu, PlaceLink } from "../components/PostCard.jsx";
+import SaveButton from "../components/SaveButton.jsx";
+
+const MemoryMap = lazy(() => import("../components/MemoryMap.jsx"));
 
 function Comments({ post }) {
     const user = useSelector(selectUser);
@@ -183,6 +186,7 @@ export default function PostPage() {
                                                 {post.author?.name}
                                             </Typography>
                                             <Typography variant="body2" color="text.secondary" title={fullDate(post.createdAt)}>{fullDate(post.createdAt)}</Typography>
+                                            <PlaceLink post={post} sx={{ fontSize: 14 }} />
                                         </Box>
                                         {user && String(user.id) === String(post.author?._id) && <OwnerMenu post={post} onDeleted={() => navigate("/")} />}
                                     </Stack>
@@ -201,10 +205,19 @@ export default function PostPage() {
                                         <Typography variant="body2" color="text.secondary" sx={{ flex: 1 }}>
                                             {post.likeCount === 1 ? "1 like" : `${post.likeCount} likes`}
                                         </Typography>
+                                        <SaveButton post={post} />
                                         <Tooltip title={copied ? "Link copied!" : "Share"}>
                                             <IconButton onClick={share} aria-label="Share"><ShareOutlinedIcon /></IconButton>
                                         </Tooltip>
                                     </Stack>
+
+                                    {post.place && (
+                                        <Box sx={{ mt: 2.5 }}>
+                                            <Suspense fallback={<Skeleton variant="rounded" height={180} />}>
+                                                <MemoryMap places={[post]} height={180} focusId={post._id} />
+                                            </Suspense>
+                                        </Box>
+                                    )}
 
                                     <Divider sx={{ my: 3 }} />
                                     <Comments post={post} />

@@ -1,17 +1,46 @@
 import { useSelector } from "react-redux";
 import { Link as RouterLink, useSearchParams } from "react-router-dom";
 import {
-    Alert, Box, Button, Card, CardContent, Chip, Container, Pagination, Skeleton, Stack, Tab, Tabs, Typography
+    Alert, Box, Button, Card, CardActionArea, CardContent, CardMedia, Chip, Container, Pagination, Skeleton, Stack, Tab, Tabs, Typography
 } from "@mui/material";
 import Grid from "@mui/material/Grid2";
 import Masonry from "@mui/lab/Masonry";
 import TagIcon from "@mui/icons-material/Tag";
 import SearchOffIcon from "@mui/icons-material/SearchOff";
 import AutoAwesomeIcon from "@mui/icons-material/AutoAwesome";
-import { useGetPostsQuery, useGetTagsQuery } from "../features/api.js";
+import HistoryIcon from "@mui/icons-material/History";
+import PeopleOutlineIcon from "@mui/icons-material/PeopleOutline";
+import { useGetPostsQuery, useGetTagsQuery, useGetThrowbackQuery } from "../features/api.js";
 import { selectUser } from "../features/authSlice.js";
-import PostCard from "../components/PostCard.jsx";
+import { timeAgo } from "../utils.js";
+import PostCard, { PlaceLink } from "../components/PostCard.jsx";
 import { EmptyState, UserAvatar, useEditor, useRequireUser } from "../components/common.jsx";
+
+// "On this day" when something was posted on today's date in an earlier
+// year; otherwise an older memory from the archive (changes daily).
+function Throwback() {
+    const { data } = useGetThrowbackQuery();
+    if (!data?.post) return null;
+    const { kind, post } = data;
+    const years = new Date().getFullYear() - new Date(post.createdAt).getFullYear();
+    const label = kind === "onThisDay" ? `On this day · ${years} ${years === 1 ? "year" : "years"} ago` : `From the archive · ${timeAgo(post.createdAt)}`;
+    return (
+        <Card>
+            <Stack direction="row" alignItems="center" spacing={1} sx={{ px: 2, pt: 1.75, pb: 1.25 }}>
+                <HistoryIcon fontSize="small" color="primary" />
+                <Typography variant="subtitle2" fontWeight={700}>{label}</Typography>
+            </Stack>
+            <CardActionArea component={RouterLink} to={`/posts/${post._id}`}>
+                {post.photo && <CardMedia component="img" image={post.photo} alt={post.title} height={150} loading="lazy" />}
+                <CardContent sx={{ pb: 1.5 }}>
+                    <Typography variant="subtitle1" fontWeight={700} sx={{ lineHeight: 1.3 }}>{post.title}</Typography>
+                    <Typography variant="caption" color="text.secondary">by {post.author?.name}</Typography>
+                </CardContent>
+            </CardActionArea>
+            {post.place && <PlaceLink post={post} sx={{ px: 2, pb: 1.75 }} />}
+        </Card>
+    );
+}
 
 function CardSkeleton({ tall }) {
     return (
@@ -58,6 +87,8 @@ function Sidebar() {
                 </CardContent>
             </Card>
 
+            <Throwback />
+
             <Card>
                 <CardContent>
                     <Stack direction="row" alignItems="center" spacing={1} sx={{ mb: 1.5 }}>
@@ -93,8 +124,16 @@ export default function Feed() {
     const view = params.get("view") || "latest";
     const page = Number(params.get("page")) || 1;
 
-    const query = { page, ...(q && { q }), ...(tag && { tag }), ...(view === "popular" && { sort: "popular" }), ...(view === "liked" && { liked: "me" }) };
-    const { data, isFetching, isLoading, error } = useGetPostsQuery(query, { skip: view === "liked" && !user });
+    const query = {
+        page,
+        ...(q && { q }),
+        ...(tag && { tag }),
+        ...(view === "popular" && { sort: "popular" }),
+        ...(view === "liked" && { liked: "me" }),
+        ...(view === "following" && { following: "me" })
+    };
+    const personal = view === "liked" || view === "following";
+    const { data, isFetching, isLoading, error } = useGetPostsQuery(query, { skip: personal && !user });
 
     const update = changes => {
         const next = new URLSearchParams(params);
@@ -119,6 +158,7 @@ export default function Feed() {
                         <Tabs value={view} onChange={(_e, v) => update({ view: v === "latest" ? "" : v })} sx={{ mb: 2.5, borderBottom: 1, borderColor: "divider" }}>
                             <Tab value="latest" label="Latest" />
                             <Tab value="popular" label="Popular" />
+                            {user && <Tab value="following" label="Following" />}
                             {user && <Tab value="liked" label="Liked by me" />}
                         </Tabs>
                     )}
@@ -133,6 +173,10 @@ export default function Feed() {
                         q || tag ? (
                             <EmptyState icon={<SearchOffIcon />} title="No memories found" action={<Button component={RouterLink} to="/" variant="outlined">See all memories</Button>}>
                                 Try another word or tag.
+                            </EmptyState>
+                        ) : view === "following" ? (
+                            <EmptyState icon={<PeopleOutlineIcon />} title="Your following feed is empty" action={<Button onClick={() => update({ view: "" })} variant="outlined">Find people in Latest</Button>}>
+                                Follow travellers from their profile and their new memories will show up here.
                             </EmptyState>
                         ) : (
                             <EmptyState icon={<AutoAwesomeIcon />} title={view === "liked" ? "Nothing liked yet" : "No memories yet"}>

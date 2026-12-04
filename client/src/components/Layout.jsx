@@ -9,6 +9,8 @@ import DarkModeOutlinedIcon from "@mui/icons-material/DarkModeOutlined";
 import LightModeOutlinedIcon from "@mui/icons-material/LightModeOutlined";
 import PersonOutlineIcon from "@mui/icons-material/PersonOutline";
 import LogoutIcon from "@mui/icons-material/Logout";
+import MapOutlinedIcon from "@mui/icons-material/MapOutlined";
+import BookmarkBorderIcon from "@mui/icons-material/BookmarkBorder";
 import { useColorMode } from "../theme.jsx";
 import { UserAvatar, useEditor, useRequireUser, useSession } from "./common.jsx";
 
@@ -81,6 +83,7 @@ function AccountMenu() {
                 </Box>
                 <Divider />
                 <MenuItem onClick={() => navigate(`/u/${user.id}`)}><ListItemIcon><PersonOutlineIcon fontSize="small" /></ListItemIcon> My profile</MenuItem>
+                <MenuItem onClick={() => navigate("/saved")}><ListItemIcon><BookmarkBorderIcon fontSize="small" /></ListItemIcon> Saved</MenuItem>
                 <MenuItem onClick={() => { signOut(); navigate("/"); }}><ListItemIcon><LogoutIcon fontSize="small" /></ListItemIcon> Log out</MenuItem>
             </Menu>
         </>
@@ -105,6 +108,11 @@ export default function Layout() {
                         <Button variant="contained" startIcon={<AddIcon />} onClick={() => requireUser(() => openEditor(null))} sx={{ display: { xs: "none", sm: "inline-flex" } }}>
                             Share
                         </Button>
+                        <Tooltip title="Memory map">
+                            <IconButton component={RouterLink} to="/map" aria-label="Memory map">
+                                <MapOutlinedIcon />
+                            </IconButton>
+                        </Tooltip>
                         <Tooltip title={mode === "dark" ? "Light mode" : "Dark mode"}>
                             <IconButton onClick={toggle} aria-label="Toggle dark mode">
                                 {mode === "dark" ? <LightModeOutlinedIcon /> : <DarkModeOutlinedIcon />}

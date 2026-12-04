@@ -48,7 +48,7 @@ function patchPost(dispatch, getState, id, change) {
 export const api = createApi({
     reducerPath: "api",
     baseQuery,
-    tagTypes: ["Post", "PostList", "Tags", "User"],
+    tagTypes: ["Post", "PostList", "Tags", "User", "Places", "Collections"],
     endpoints: build => ({
         // ---- auth ----
         login: build.mutation({ query: body => ({ url: "/auth/login", method: "POST", body }) }),
@@ -70,15 +70,15 @@ export const api = createApi({
         getRelated: build.query({ query: id => `/posts/${id}/related` }),
         createPost: build.mutation({
             query: body => ({ url: "/posts", method: "POST", body }),
-            invalidatesTags: ["PostList", "Tags", "User"]
+            invalidatesTags: ["PostList", "Tags", "User", "Places"]
         }),
         updatePost: build.mutation({
             query: ({ id, ...body }) => ({ url: `/posts/${id}`, method: "PATCH", body }),
-            invalidatesTags: (_r, _e, { id }) => [{ type: "Post", id }, "Tags"]
+            invalidatesTags: (_r, _e, { id }) => [{ type: "Post", id }, "Tags", "Places", "User"]
         }),
         deletePost: build.mutation({
             query: id => ({ url: `/posts/${id}`, method: "DELETE" }),
-            invalidatesTags: ["PostList", "Tags", "User"]
+            invalidatesTags: ["PostList", "Tags", "User", "Places", "Collections"]
         }),
 
         // Optimistic: the heart flips instantly everywhere, and rolls back
@@ -136,7 +136,67 @@ export const api = createApi({
 
         // ---- discovery ----
         getTags: build.query({ query: () => "/tags", providesTags: ["Tags"] }),
-        getUser: build.query({ query: id => `/users/${id}`, providesTags: ["User"] })
+        getUser: build.query({ query: id => `/users/${id}`, providesTags: ["User"] }),
+        getPlaces: build.query({
+            query: author => ({ url: "/places", params: author ? { author } : undefined }),
+            providesTags: ["Places"]
+        }),
+        getThrowback: build.query({ query: () => "/throwback", providesTags: ["PostList"] }),
+
+        // ---- follows ----
+        toggleFollow: build.mutation({
+            query: id => ({ url: `/users/${id}/follow`, method: "POST" }),
+            // Optimistic, like the heart: the button and follower count flip at once.
+            async onQueryStarted(id, { dispatch, queryFulfilled }) {
+                const patch = dispatch(
+                    api.util.updateQueryData("getUser", id, draft => {
+                        draft.followedByMe = !draft.followedByMe;
+                        draft.stats.followers += draft.followedByMe ? 1 : -1;
+                    })
+                );
+                try {
+                    await queryFulfilled;
+                } catch {
+                    patch.undo();
+                }
+            },
+            // The "Following" feed changes; profiles refetch to settle the counts.
+            invalidatesTags: ["PostList"]
+        }),
+
+        // ---- collections (saved posts) ----
+        getCollections: build.query({ query: () => "/me/collections", providesTags: ["Collections"] }),
+        getCollection: build.query({ query: cid => `/me/collections/${cid}`, providesTags: ["Collections"] }),
+        createCollection: build.mutation({
+            query: name => ({ url: "/me/collections", method: "POST", body: { name } }),
+            invalidatesTags: ["Collections"]
+        }),
+        renameCollection: build.mutation({
+            query: ({ cid, name }) => ({ url: `/me/collections/${cid}`, method: "PATCH", body: { name } }),
+            invalidatesTags: ["Collections"]
+        }),
+        deleteCollection: build.mutation({
+            query: cid => ({ url: `/me/collections/${cid}`, method: "DELETE" }),
+            invalidatesTags: ["Collections", "PostList"]
+        }),
+        // Add/remove one post. The bookmark on every cached copy of the post
+        // follows whether it is still in any collection.
+        toggleSaved: build.mutation({
+            query: ({ cid, postId }) => ({ url: `/me/collections/${cid}/posts/${postId}`, method: "POST" }),
+            async onQueryStarted({ cid, postId }, { dispatch, getState, queryFulfilled }) {
+                try {
+                    const { data } = await queryFulfilled;
+                    const lists = api.endpoints.getCollections.select()(getState()).data || [];
+                    const elsewhere = lists.some(c => c._id !== cid && c.postIds.includes(postId));
+                    patchPost(dispatch, getState, postId, p => {
+                        p.savedByMe = data.saved || elsewhere;
+                    });
+                } catch {
+                    /* the dialog shows the error */
+                }
+            },
+            invalidatesTags: ["Collections"]
+        })
     })
 });
 
@@ -155,5 +215,14 @@ export const {
     useDeleteCommentMutation,
     useUploadPhotoMutation,
     useGetTagsQuery,
-    useGetUserQuery
+    useGetUserQuery,
+    useGetPlacesQuery,
+    useGetThrowbackQuery,
+    useToggleFollowMutation,
+    useGetCollectionsQuery,
+    useGetCollectionQuery,
+    useCreateCollectionMutation,
+    useRenameCollectionMutation,
+    useDeleteCollectionMutation,
+    useToggleSavedMutation
 } = api;

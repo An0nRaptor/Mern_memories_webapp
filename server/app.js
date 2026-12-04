@@ -64,29 +64,49 @@ function optionalAuth(req, _res, next) {
 
 const AUTHOR_FIELDS = "name";
 
-// Lists send counts, not full like/comment arrays.
-function toCard(post, userId) {
+// Lists send counts, not full like/comment arrays. `saved` is the set of
+// post ids in the viewer's collections (empty when signed out).
+function toCard(post, userId, saved = new Set()) {
     return {
         _id: post._id,
         title: post.title,
         message: post.message.length > 220 ? post.message.slice(0, 220).trimEnd() + "…" : post.message,
         tags: post.tags,
         photo: post.photo,
+        place: post.place?.name ? { name: post.place.name, lat: post.place.lat, lng: post.place.lng } : null,
         author: post.author,
         createdAt: post.createdAt,
         likeCount: post.likes.length,
         likedByMe: Boolean(userId && post.likes.some(id => String(id) === userId)),
-        commentCount: post.comments.length
+        commentCount: post.comments.length,
+        savedByMe: saved.has(String(post._id))
     };
 }
 
-function toDetail(post, userId) {
+function toDetail(post, userId, saved) {
     return {
-        ...toCard(post, userId),
+        ...toCard(post, userId, saved),
         message: post.message,
         updatedAt: post.updatedAt,
         comments: post.comments.map(c => ({ _id: c._id, text: c.text, author: c.author, createdAt: c.createdAt }))
     };
+}
+
+// Post ids the viewer has saved in any collection.
+async function savedIds(userId) {
+    if (!userId) return new Set();
+    const user = await User.findById(userId, { "collections.posts": 1 }).lean();
+    return new Set((user?.collections || []).flatMap(c => c.posts.map(String)));
+}
+
+// A place needs a name and valid coordinates; anything else means "no place".
+function cleanPlace(place) {
+    if (!place || typeof place !== "object") return undefined;
+    const name = String(place.name || "").trim().slice(0, 80);
+    const lat = Number(place.lat);
+    const lng = Number(place.lng);
+    if (!name || !Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) return undefined;
+    return { name, lat: Math.round(lat * 1e5) / 1e5, lng: Math.round(lng * 1e5) / 1e5 };
 }
 
 function cleanTags(tags) {
@@ -186,22 +206,27 @@ app.get("/api/posts", optionalAuth, route(async (req, res) => {
     if (req.query.tag) filter.tags = String(req.query.tag).toLowerCase();
     if (req.query.author && isId(req.query.author)) filter.author = req.query.author;
     if (req.query.liked === "me" && req.userId) filter.likes = req.userId;
+    if (req.query.following === "me" && req.userId) {
+        const me = await User.findById(req.userId, { following: 1 }).lean();
+        filter.author = { $in: me?.following || [] };
+    }
 
     const sort = req.query.sort === "popular" ? { likeCount: -1, createdAt: -1 } : { createdAt: -1 };
-    const [total, posts] = await Promise.all([
+    const [total, posts, saved] = await Promise.all([
         Post.countDocuments(filter),
         req.query.sort === "popular"
             ? Post.aggregate([
-                  { $match: { ...filter, ...(filter.author && { author: new mongoose.Types.ObjectId(String(filter.author)) }), ...(filter.likes && { likes: new mongoose.Types.ObjectId(req.userId) }) } },
+                  { $match: { ...filter, ...(typeof filter.author === "string" && { author: new mongoose.Types.ObjectId(filter.author) }), ...(filter.likes && { likes: new mongoose.Types.ObjectId(req.userId) }) } },
                   { $addFields: { likeCount: { $size: "$likes" } } },
                   { $sort: sort },
                   { $skip: (page - 1) * PAGE_SIZE },
                   { $limit: PAGE_SIZE }
               ]).then(docs => Post.populate(docs, { path: "author", select: AUTHOR_FIELDS }))
-            : Post.find(filter).sort(sort).skip((page - 1) * PAGE_SIZE).limit(PAGE_SIZE).populate("author", AUTHOR_FIELDS)
+            : Post.find(filter).sort(sort).skip((page - 1) * PAGE_SIZE).limit(PAGE_SIZE).populate("author", AUTHOR_FIELDS),
+        savedIds(req.userId)
     ]);
     res.json({
-        posts: posts.map(p => toCard(p, req.userId)),
+        posts: posts.map(p => toCard(p, req.userId, saved)),
         page,
         totalPages: Math.max(1, Math.ceil(total / PAGE_SIZE)),
         total
@@ -210,9 +235,12 @@ app.get("/api/posts", optionalAuth, route(async (req, res) => {
 
 app.get("/api/posts/:id", optionalAuth, route(async (req, res) => {
     if (!isId(req.params.id)) throw new HttpError(404, "Memory not found.");
-    const post = await Post.findById(req.params.id).populate("author", AUTHOR_FIELDS).populate("comments.author", AUTHOR_FIELDS);
+    const [post, saved] = await Promise.all([
+        Post.findById(req.params.id).populate("author", AUTHOR_FIELDS).populate("comments.author", AUTHOR_FIELDS),
+        savedIds(req.userId)
+    ]);
     if (!post) throw new HttpError(404, "Memory not found.");
-    res.json(toDetail(post, req.userId));
+    res.json(toDetail(post, req.userId, saved));
 }));
 
 app.get("/api/posts/:id/related", optionalAuth, route(async (req, res) => {
@@ -231,7 +259,7 @@ function postFields(body) {
     const message = String(body.message || "").trim();
     if (!title || !message) throw new HttpError(400, "A title and a story are required.");
     const photo = typeof body.photo === "string" && body.photo.startsWith("/api/photos/") ? body.photo : "";
-    return { title: title.slice(0, 120), message: message.slice(0, 5000), tags: cleanTags(body.tags), photo };
+    return { title: title.slice(0, 120), message: message.slice(0, 5000), tags: cleanTags(body.tags), photo, place: cleanPlace(body.place) };
 }
 
 app.post("/api/posts", requireAuth, route(async (req, res) => {
@@ -253,12 +281,14 @@ app.patch("/api/posts/:id", requireAuth, route(async (req, res) => {
     post.set(postFields(req.body));
     await post.save();
     await post.populate([{ path: "author", select: AUTHOR_FIELDS }, { path: "comments.author", select: AUTHOR_FIELDS }]);
-    res.json(toDetail(post, req.userId));
+    res.json(toDetail(post, req.userId, await savedIds(req.userId)));
 }));
 
 app.delete("/api/posts/:id", requireAuth, route(async (req, res) => {
     const post = await ownPost(req);
     await post.deleteOne();
+    // Drop it from everyone's saved collections too.
+    await User.updateMany({ "collections.posts": post._id }, { $pull: { "collections.$[].posts": post._id } }, { timestamps: false });
     res.status(204).end();
 }));
 
@@ -312,18 +342,158 @@ app.get("/api/tags", route(async (_req, res) => {
     res.json(tags.map(t => ({ tag: t._id, count: t.count })));
 }));
 
-app.get("/api/users/:id", route(async (req, res) => {
+app.get("/api/users/:id", optionalAuth, route(async (req, res) => {
     if (!isId(req.params.id)) throw new HttpError(404, "User not found.");
     const user = await User.findById(req.params.id);
     if (!user) throw new HttpError(404, "User not found.");
-    const [stats] = await Post.aggregate([
-        { $match: { author: user._id } },
-        { $group: { _id: null, posts: { $sum: 1 }, likes: { $sum: { $size: "$likes" } }, comments: { $sum: { $size: "$comments" } } } }
+    const [[stats], places, followers, followedByMe] = await Promise.all([
+        Post.aggregate([
+            { $match: { author: user._id } },
+            { $group: { _id: null, posts: { $sum: 1 }, likes: { $sum: { $size: "$likes" } }, comments: { $sum: { $size: "$comments" } } } }
+        ]),
+        Post.distinct("place.name", { author: user._id, "place.name": { $exists: true } }),
+        User.countDocuments({ following: user._id }),
+        req.userId ? User.exists({ _id: req.userId, following: user._id }) : null
     ]);
     res.json({
         user: { id: user._id, name: user.name, bio: user.bio, createdAt: user.createdAt },
-        stats: { posts: stats?.posts || 0, likes: stats?.likes || 0, comments: stats?.comments || 0 }
+        stats: {
+            posts: stats?.posts || 0,
+            likes: stats?.likes || 0,
+            comments: stats?.comments || 0,
+            places: places.length,
+            followers,
+            following: user.following.length
+        },
+        followedByMe: Boolean(followedByMe)
     });
+}));
+
+// Toggle; atomic like the like button.
+app.post("/api/users/:id/follow", requireAuth, route(async (req, res) => {
+    if (!isId(req.params.id) || !(await User.exists({ _id: req.params.id }))) throw new HttpError(404, "User not found.");
+    if (req.params.id === req.userId) throw new HttpError(400, "You can't follow yourself.");
+    const them = new mongoose.Types.ObjectId(req.params.id);
+    const following = await User.exists({ _id: req.userId, following: them });
+    await User.updateOne({ _id: req.userId }, following ? { $pull: { following: them } } : { $addToSet: { following: them } }, { timestamps: false });
+    res.json({ followedByMe: !following, followers: await User.countDocuments({ following: them }) });
+}));
+
+// Every memory with a place, for the map (optionally one author's).
+app.get("/api/places", route(async (req, res) => {
+    const filter = { "place.name": { $exists: true } };
+    if (req.query.author && isId(req.query.author)) filter.author = req.query.author;
+    const posts = await Post.find(filter, { title: 1, photo: 1, place: 1, author: 1, createdAt: 1 })
+        .sort({ createdAt: -1 })
+        .limit(500)
+        .populate("author", AUTHOR_FIELDS)
+        .lean();
+    res.json(posts.map(p => ({ _id: p._id, title: p.title, photo: p.photo, place: p.place, author: p.author, createdAt: p.createdAt })));
+}));
+
+// "On this day" (same date in an earlier year); otherwise a memory from the
+// archive (2+ weeks old) that changes once a day.
+app.get("/api/throwback", optionalAuth, route(async (req, res) => {
+    const now = new Date();
+    const [onThisDay] = await Post.aggregate([
+        {
+            $match: {
+                createdAt: { $lt: new Date(now.getFullYear(), 0, 1) },
+                $expr: { $and: [{ $eq: [{ $month: "$createdAt" }, now.getMonth() + 1] }, { $eq: [{ $dayOfMonth: "$createdAt" }, now.getDate()] }] }
+            }
+        },
+        { $sort: { createdAt: -1 } },
+        { $limit: 1 }
+    ]);
+    let post = onThisDay ? await Post.findById(onThisDay._id).populate("author", AUTHOR_FIELDS) : null;
+    let kind = "onThisDay";
+    if (!post) {
+        kind = "archive";
+        const filter = { createdAt: { $lt: new Date(now.getTime() - 14 * 86400000) }, photo: { $nin: [null, ""] } };
+        const count = await Post.countDocuments(filter);
+        if (count === 0) return res.json(null);
+        const day = Math.floor(now.getTime() / 86400000);
+        post = await Post.findOne(filter).sort({ createdAt: -1 }).skip(day % count).populate("author", AUTHOR_FIELDS);
+    }
+    res.json({ kind, post: toCard(post, req.userId, await savedIds(req.userId)) });
+}));
+
+// ---------- Collections (saved posts) ----------
+
+const MAX_COLLECTIONS = 20;
+
+function toCollection(c) {
+    return { _id: c._id, name: c.name, count: c.posts.length, postIds: c.posts.map(String), updatedAt: c.updatedAt };
+}
+
+async function me(req) {
+    const user = await User.findById(req.userId);
+    if (!user) throw new HttpError(401, "Account not found.");
+    return user;
+}
+
+app.get("/api/me/collections", requireAuth, route(async (req, res) => {
+    const user = await me(req);
+    // Cover photo: the latest saved post that still exists.
+    const latest = user.collections.map(c => c.posts[c.posts.length - 1]).filter(Boolean);
+    const covers = new Map((await Post.find({ _id: { $in: latest } }, { photo: 1 }).lean()).map(p => [String(p._id), p.photo]));
+    res.json(user.collections.map(c => ({ ...toCollection(c), cover: covers.get(String(c.posts[c.posts.length - 1])) || null })));
+}));
+
+app.post("/api/me/collections", requireAuth, route(async (req, res) => {
+    const name = String(req.body.name || "").trim().slice(0, 40);
+    if (!name) throw new HttpError(400, "Give the collection a name.");
+    const user = await me(req);
+    if (user.collections.length >= MAX_COLLECTIONS) throw new HttpError(400, `You can have up to ${MAX_COLLECTIONS} collections.`);
+    if (user.collections.some(c => c.name.toLowerCase() === name.toLowerCase())) throw new HttpError(409, "You already have a collection with that name.");
+    user.collections.push({ name, posts: [] });
+    await user.save();
+    res.status(201).json(toCollection(user.collections[user.collections.length - 1]));
+}));
+
+app.patch("/api/me/collections/:cid", requireAuth, route(async (req, res) => {
+    const user = await me(req);
+    const c = isId(req.params.cid) && user.collections.id(req.params.cid);
+    if (!c) throw new HttpError(404, "Collection not found.");
+    const name = String(req.body.name || "").trim().slice(0, 40);
+    if (!name) throw new HttpError(400, "Give the collection a name.");
+    c.name = name;
+    await user.save();
+    res.json(toCollection(c));
+}));
+
+app.delete("/api/me/collections/:cid", requireAuth, route(async (req, res) => {
+    const user = await me(req);
+    const c = isId(req.params.cid) && user.collections.id(req.params.cid);
+    if (!c) throw new HttpError(404, "Collection not found.");
+    c.deleteOne();
+    await user.save();
+    res.status(204).end();
+}));
+
+// Add or remove one post (toggle).
+app.post("/api/me/collections/:cid/posts/:postId", requireAuth, route(async (req, res) => {
+    if (!isId(req.params.postId) || !(await Post.exists({ _id: req.params.postId }))) throw new HttpError(404, "Memory not found.");
+    const user = await me(req);
+    const c = isId(req.params.cid) && user.collections.id(req.params.cid);
+    if (!c) throw new HttpError(404, "Collection not found.");
+    const i = c.posts.findIndex(id => String(id) === req.params.postId);
+    if (i >= 0) c.posts.splice(i, 1);
+    else c.posts.push(req.params.postId);
+    await user.save();
+    res.json({ ...toCollection(c), saved: i < 0 });
+}));
+
+app.get("/api/me/collections/:cid", requireAuth, route(async (req, res) => {
+    const user = await me(req);
+    const c = isId(req.params.cid) && user.collections.id(req.params.cid);
+    if (!c) throw new HttpError(404, "Collection not found.");
+    const saved = new Set(user.collections.flatMap(x => x.posts.map(String)));
+    const posts = await Post.find({ _id: { $in: c.posts } }).populate("author", AUTHOR_FIELDS);
+    // Most recently saved first.
+    const order = new Map(c.posts.map((id, k) => [String(id), k]));
+    posts.sort((a, b) => order.get(String(b._id)) - order.get(String(a._id)));
+    res.json({ ...toCollection(c), posts: posts.map(p => toCard(p, req.userId, saved)) });
 }));
 
 // ---------- Fallbacks ----------

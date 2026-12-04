@@ -8,8 +8,9 @@ import AddPhotoAlternateOutlinedIcon from "@mui/icons-material/AddPhotoAlternate
 import CloseIcon from "@mui/icons-material/Close";
 import { useCreatePostMutation, useGetTagsQuery, useUpdatePostMutation, useUploadPhotoMutation } from "../features/api.js";
 import { compressImage } from "../utils.js";
+import PlacePicker from "./PlacePicker.jsx";
 
-const EMPTY = { title: "", message: "", tags: [], photo: "" };
+const EMPTY = { title: "", message: "", tags: [], photo: "", place: null };
 
 // Create or edit a memory. `post` = null for a new one.
 export default function PostEditor({ open, post, onClose }) {
@@ -27,7 +28,7 @@ export default function PostEditor({ open, post, onClose }) {
 
     useEffect(() => {
         if (open) {
-            setForm(post ? { title: post.title, message: post.message, tags: post.tags || [], photo: post.photo || "" } : EMPTY);
+            setForm(post ? { title: post.title, message: post.message, tags: post.tags || [], photo: post.photo || "", place: post.place || null } : EMPTY);
             setError("");
         }
     }, [open, post]);
@@ -115,6 +116,7 @@ export default function PostEditor({ open, post, onClose }) {
                         }
                         renderInput={params => <TextField {...params} label="Tags" placeholder="Type a tag and press Enter" helperText="Up to 8, e.g. goa, beach, sunset" />}
                     />
+                    <PlacePicker value={form.place} onChange={place => setForm(f => ({ ...f, place }))} />
                     {error && <Alert severity="error">{error}</Alert>}
                 </Stack>
             </DialogContent>
