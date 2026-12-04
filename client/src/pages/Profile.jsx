@@ -15,7 +15,7 @@ import FavoriteIcon from "@mui/icons-material/Favorite";
 import { useGetPlacesQuery, useGetPostsQuery, useGetUserQuery, useToggleFollowMutation, useUpdateMeMutation } from "../features/api.js";
 import { selectUser, userUpdated } from "../features/authSlice.js";
 import { fullDate } from "../utils.js";
-import PostCard, { PlaceLink } from "../components/PostCard.jsx";
+import PostCard from "../components/PostCard.jsx";
 import { EmptyState, UserAvatar, useEditor, useRequireUser } from "../components/common.jsx";
 
 const MemoryMap = lazy(() => import("../components/MemoryMap.jsx"));
@@ -61,7 +61,12 @@ function Timeline({ posts }) {
                                         <Typography variant="caption" color="text.secondary">{fullDate(p.createdAt)}</Typography>
                                         <Typography variant="subtitle1" fontWeight={700} sx={{ lineHeight: 1.3 }}>{p.title}</Typography>
                                         <Stack direction="row" spacing={1.5} alignItems="center" sx={{ mt: 0.5 }}>
-                                            <PlaceLink post={p} />
+                                            {/* Plain text: the whole card is already a link. */}
+                                            {p.place && (
+                                                <Typography variant="caption" color="text.secondary" sx={{ display: "inline-flex", alignItems: "center", gap: 0.5 }}>
+                                                    <PlaceOutlinedIcon sx={{ fontSize: 15 }} /> {p.place.name}
+                                                </Typography>
+                                            )}
                                             <Typography variant="caption" color="text.secondary" sx={{ display: "inline-flex", alignItems: "center", gap: 0.4 }}>
                                                 <FavoriteIcon sx={{ fontSize: 13 }} /> {p.likeCount}
                                             </Typography>
